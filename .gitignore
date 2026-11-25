@@ -20,3 +20,6 @@ claude_code_package.zip
 
 # Excel lock files
 ~$*
+
+# Floorplan (generated architecture map)
+floorplan/
