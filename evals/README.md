@@ -15,7 +15,9 @@ Evaluation foundation. No real BioAgilytix test data yet.
 - Runs use a temporary work folder (run store, review DB, checkpoints), never the app's data
   folders. `--work-dir` keeps the runs' files (LLM traces included) in a new folder instead.
 - Runs use the seed lookup lists from the client config and no reference data.
-- Seeded errors are planted into the first extraction response of each run; a re-extraction
+- Seeded errors are planted into the first extraction response of each run: a wrong or incomplete
+  value (`planted_value`), a wrong context attribute (`"section": "context"`) or a wrongly unclear
+  field (`"planted_status": "unclear"`, no value). A re-extraction
   may correct them. Only planted errors are scored.
 - If a case's `business_rules_version` differs from the current business rules, the loader flags it in the report: the expected output may need relabeling.
 

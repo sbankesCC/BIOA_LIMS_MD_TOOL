@@ -51,7 +51,7 @@ def test_synthetic_case_loads_without_warnings(bundle: ConfigBundle) -> None:
         "synthetic_001_worksheet.xlsx",
     ]
     assert len(case.expected.records) == 3
-    assert len(case.seeded.errors) == 1
+    assert len(case.seeded.errors) == 4
 
 
 def test_record_name_becomes_a_found_label_of_the_name_field(bundle: ConfigBundle) -> None:
@@ -87,6 +87,18 @@ def test_unknown_field_key_is_a_warning(bundle: ConfigBundle, suite_copy: Path) 
     path.write_text(json.dumps(data), encoding="utf-8")
     case = load_case(suite_copy / "synthetic_001", bundle.business_rules)
     assert any("synthetic_unknown_field" in warning for warning in case.warnings)
+
+
+def test_unknown_context_attribute_in_a_seeded_error_is_a_warning(
+    bundle: ConfigBundle, suite_copy: Path
+) -> None:
+    """A context seeded error must name a context attribute; a loader field key is reported."""
+    path = suite_copy / "synthetic_001" / "seeded_errors.json"
+    data = json.loads(path.read_text(encoding="utf-8"))
+    data["errors"][0]["section"] = "context"
+    path.write_text(json.dumps(data), encoding="utf-8")
+    case = load_case(suite_copy / "synthetic_001", bundle.business_rules)
+    assert any("not a context attribute" in warning for warning in case.warnings)
 
 
 def test_record_without_a_name_is_a_case_problem(bundle: ConfigBundle, suite_copy: Path) -> None:

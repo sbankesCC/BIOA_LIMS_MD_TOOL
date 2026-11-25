@@ -5,7 +5,7 @@
       "found_in": [{ "document": "example_method.docx", "page": null, "section": "6.2" }],
       "serial_dilution_level": false,
       "fields": {
-        "consumable_class": { "value": "Purchased", "status": "found" },
+        "supplier": { "value": "Example Vendor", "status": "found" },
         "storage_condition": {
           "status": "conflicting",
           "alternatives": ["-20C", "4C"]

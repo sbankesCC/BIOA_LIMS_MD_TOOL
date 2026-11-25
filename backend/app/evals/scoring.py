@@ -288,6 +288,7 @@ def score_seeded_errors(
             finding.verdict
             for finding in findings
             if finding.field == error.field
+            and finding.section == error.section
             and normalize_for_match(names_by_id.get(finding.record_id, "")) == wanted
         ]
         is_planted = error in planted
@@ -389,7 +390,12 @@ def find_seeded_fields(
     seeded: Sequence[SeededError], actual: Sequence[ActualRecord]
 ) -> set[tuple[str, str]]:
     """Return the (record ID, field) pairs of the run's records that carry a seeded error."""
-    wanted = {(normalize_for_match(error.record), error.field) for error in seeded}
+    # Context attributes are not scored fields, so only loader-field plants count here
+    wanted = {
+        (normalize_for_match(error.record), error.field)
+        for error in seeded
+        if error.section == "fields"
+    }
     return {
         (record.record_id, field)
         for record in actual

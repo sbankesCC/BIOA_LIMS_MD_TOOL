@@ -4,11 +4,13 @@ Expected sources name a document and page or section, never chunk IDs. A field k
 a record's expected fields is "not labeled", not wrong. Field keys come from `business_rules.md`.
 """
 
-from typing import Literal
+from typing import Literal, Self
+
+from pydantic import model_validator
 
 from app.contracts.base import ContractModel
 from app.contracts.extraction import ExtractedValue, FieldStatus
-from app.contracts.verification import FieldVerdict
+from app.contracts.verification import FieldVerdict, FindingSection
 
 CaseSource = Literal["synthetic", "bioa"]
 
@@ -58,12 +60,27 @@ class ExpectedExtraction(ContractModel):
 
 
 class SeededError(ContractModel):
-    """A mistake planted into the extraction, and the verdict verification should give it."""
+    """A mistake planted into the extraction, and the verdict verification should give it.
+
+    `section` says whether `field` is a loader field or a context attribute. `planted_status`
+    `found` plants `planted_value`; `unclear` plants a wrongly unclear value (no value).
+    """
 
     record: str
+    section: FindingSection = "fields"
     field: str
-    planted_value: ExtractedValue
+    planted_status: Literal["found", "unclear"] = "found"
+    planted_value: ExtractedValue | None = None
     expected_verdict: FieldVerdict
+
+    @model_validator(mode="after")
+    def check_value_matches_status(self) -> Self:
+        """Require a value for a found plant and no value for an unclear one."""
+        if self.planted_status == "found" and self.planted_value is None:
+            raise ValueError("A seeded error planted as found needs a planted_value.")
+        if self.planted_status == "unclear" and self.planted_value is not None:
+            raise ValueError("A seeded error planted as unclear must leave planted_value out.")
+        return self
 
 
 class SeededErrors(ContractModel):

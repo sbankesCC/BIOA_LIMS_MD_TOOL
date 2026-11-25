@@ -116,9 +116,14 @@
           "warning": null
         },
         "container_type": {
-          "status": "not_found",
-          "value": null,
-          "evidence": [],
+          "status": "found",
+          "value": "vial",
+          "evidence": [
+            {
+              "chunk_id": "doc01-c002",
+              "quote": "Synthetic Coating Antibody | Synthetic Vendor One | SYN-1001 | 1 mL vial | -20 °C"
+            }
+          ],
           "alternatives": [],
           "warning": null
         },
@@ -270,14 +275,9 @@
           "warning": null
         },
         "container_type": {
-          "status": "found",
-          "value": "bottle",
-          "evidence": [
-            {
-              "chunk_id": "doc01-c002",
-              "quote": "Synthetic Wash Buffer | Synthetic Vendor Two | SYN-2001, SYN-2002 | 500 mL bottle | 2–8 °C"
-            }
-          ],
+          "status": "not_found",
+          "value": null,
+          "evidence": [],
           "alternatives": [],
           "warning": null
         },

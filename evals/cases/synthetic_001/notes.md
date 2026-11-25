@@ -9,9 +9,18 @@ Synthetic case so the harness runs end to end with the fake LLM. All names and v
 - The detection reagent is only in the worksheet, so the fake extraction misses it at first and
   extraction verification reports it as a missed candidate (one re-extraction).
 - "Synthetic Plate Reader" is equipment: an excluded item.
-- Seeded error: the harness plants "Synthetic Vendor Two" as the antibody's manufacturer in the
-  first extraction response; the fake verification reply reports it as `contradicted`.
-- Not labeled (left out on purpose): container type size and unit of the antibody and the wash
-  buffer ("1 mL vial" / "500 mL bottle" do not state a container size apart from the amount).
-- `fake_llm/`: fake replies for every LLM call. They make one deliberate mistake: the antibody's
-  container type ("vial") is returned as not_found, so the field and status scores are 37 of 38.
+- Seeded errors: the harness plants four mistakes into the first extraction response, and the first fake
+  verification reply reports them:
+  - the antibody's manufacturer is "Synthetic Vendor Two" (`contradicted`);
+  - the wash buffer's catalog numbers lose "SYN-2002" (`incomplete`);
+  - the antibody's `source_heading` is "7.9 Synthetic Safety" (`contradicted`, context);
+  - the antibody's catalog number is planted as `unclear` (`present_missed`).
+  The re-extraction (`extraction.2.json`) returns corrected records for the antibody and the wash
+  buffer, and adds the detection reagent.
+- Matching: the antibody's container type "vial" is not on the Container Type list, so it goes to
+  Matching (`matching.1.json` suggests "Cryovial (1.0ml)"; item `m_0001`).
+- Naming: `naming.1.json` suggests the name as written for the antibody and the wash buffer and gives
+  no name for the detection reagent (it only has a storage condition).
+- Container size and unit are not loader fields (rule CO-06), so they are not labeled.
+- `fake_llm/`: fake replies for every LLM call. They make one deliberate mistake: the wash buffer's
+  container type ("bottle") is returned as not_found, so the field and status scores are 32 of 33.

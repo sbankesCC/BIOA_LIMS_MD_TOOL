@@ -437,7 +437,7 @@ evals/cases/<case_id>/
   documents/                 # source files
   expected_extraction.json   # expected records and field values
   expected_loader.xlsx       # optional: expected final export rows
-  seeded_errors.json         # optional: planted mistakes for verification evals
+  seeded_errors.json         # optional: planted mistakes for verification evals (record, section fields|context, field, planted_status found|unclear, planted_value, expected_verdict)
   expected_matching.json     # optional: per item, the expected list value or null
   expected_naming.json       # optional: per record, the expected name
   notes.md                   # anything tricky

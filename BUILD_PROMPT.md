@@ -1,3 +1,5 @@
+> Superseded: this is the original v0.13.1 build prompt. It is history, not instructions; `PLAN.md` is current.
+
 # Build prompt (Claude Code)
 
 How to use:
@@ -23,7 +25,7 @@ The PDF and PNG figures are for people; the text and HTML versions hold the same
 2. `docs/ARCHITECTURE.md`: what the system does and why. Start with the glossary (§1a) and what the source documents look like (§1b).
 3. `docs/CONTRACTS.md`: every data shape, file format and API endpoint. Build to these exactly.
 4. `docs/UI_SPEC.md` and `docs/ui_mockups/*.html`: screens and review behaviors.
-5. `clients/bioa/`: config files the code loads (do not edit them): `field_rules.yaml`, `issue_catalogue.yaml`, `lookup_lists.xlsx`, `dfd_template.xlsx`, `reference_data_mapping.yaml`, `prompts/`. `source/BAL_Consumable_Type_Definitions.xlsx` is BioA's original field definitions and lists (the source of truth the config is built from).
+5. `clients/bioa/`: config files the code loads (do not edit them): `issue_catalogue.yaml`, `lookup_lists.xlsx`, `reference_data_mapping.yaml`, `prompts/`. `source/BAL_Consumable_Type_Definitions.xlsx` is BioA's original field definitions and lists (the source of truth the config is built from).
 6. `evals/README.md` and `evals/cases/_template/`.
 
 ### Why this exists
@@ -60,7 +62,7 @@ LabVantage, so accuracy and traceability (every value shows its source) matter m
 
 ### Constraints
 - Everything in CLAUDE.md section 5.
-- JSON Schemas sent to the LLM are generated from Pydantic models and `field_rules.yaml`. The extraction LLM copies values as written; all formatting and lookup matching is code.
+- JSON Schemas sent to the LLM are generated from Pydantic models and `business_rules.md`. The extraction LLM copies values as written; all formatting and lookup matching is code.
 - Prompts in `clients/bioa/prompts/` are drafts: fill their {placeholders} as described in their comments. Reasonable changes are allowed: tell me what changed and why, bump the version in the prompt header, and re-run the tests.
 - Extraction status rules (CONTRACTS.md §2) are checked in code on every response.
 - Fixtures and test documents are synthetic and labeled `synthetic`. No real BioA documents or records in the repo.

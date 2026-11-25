@@ -1,11 +1,24 @@
 {
-  "notes": "Planted mistakes for testing extraction verification. Optional.",
+  "notes": "Planted mistakes for testing extraction verification. Optional. section is fields (default) or context; planted_status is found (default, needs planted_value) or unclear (no value).",
   "errors": [
     {
       "record": "Example Coating Antibody 1mg/mL",
-      "field": "critical",
-      "planted_value": "No",
+      "field": "manufacturer",
+      "planted_value": "Example Wrong Vendor",
       "expected_verdict": "contradicted"
+    },
+    {
+      "record": "Example Coating Antibody 1mg/mL",
+      "section": "context",
+      "field": "source_heading",
+      "planted_value": "Example wrong heading",
+      "expected_verdict": "contradicted"
+    },
+    {
+      "record": "Example Coating Antibody 1mg/mL",
+      "field": "catalog_no",
+      "planted_status": "unclear",
+      "expected_verdict": "present_missed"
     }
   ]
 }

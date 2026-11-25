@@ -262,11 +262,15 @@ def find_case_warnings(
                 f"Expected record '{record.name}': field '{key}' is not an extracted field in "
                 "the current business rules, so it is not scored. Fix or remove the label."
             )
+    context_keys = {attribute.key for attribute in business_rules.context_fields()}
     for error in seeded.errors:
-        if error.field not in extracted_keys:
+        # A context seeded error names a context attribute, any other names a loader field
+        known_keys = context_keys if error.section == "context" else extracted_keys
+        if error.field not in known_keys:
+            kind = "a context attribute" if error.section == "context" else "an extracted field"
             warnings.append(
-                f"Seeded error on '{error.record}': field '{error.field}' is not an extracted "
-                "field, so it cannot be planted. Fix the seeded error."
+                f"Seeded error on '{error.record}': field '{error.field}' is not {kind}, "
+                "so it cannot be planted. Fix the seeded error."
             )
     # Records are matched by normalized name, so two expected records must not share one
     names = [normalize_for_match(record.name) for record in expected.records]

@@ -5,6 +5,9 @@ Replies come from the synthetic graph fixtures; field keys come from the client 
 
 import json
 
+import pytest
+from pydantic import ValidationError
+
 from app.config.bundle import ConfigBundle
 from app.contracts.eval_case import SeededError
 from app.contracts.extraction import ExtractionOutput
@@ -92,3 +95,65 @@ def test_only_the_first_extraction_is_seeded_and_verification_replies_are_kept(
     assert client.planted == [error]
     assert client.verification_texts == [verification_reply()]
     assert client.provider == fake.provider
+
+
+def test_seeded_context_attribute_is_planted_as_found(bundle: ConfigBundle) -> None:
+    """A context seeded error replaces that context attribute, with the record name's evidence."""
+    error = SeededError(
+        record=NAME,
+        section="context",
+        field="source_heading",
+        planted_value="synthetic wrong heading",
+        expected_verdict="contradicted",
+    )
+    text, planted = plant_seeded_errors(
+        extraction_reply(bundle.business_rules, [("R1", ROW)]), [error], bundle.business_rules
+    )
+    assert planted == [error]
+    context = ExtractionOutput.model_validate_json(text).records[0].context
+    assert context["source_heading"].status == "found"
+    assert context["source_heading"].value == "synthetic wrong heading"
+    assert len(context["source_heading"].evidence) == 1
+
+
+def test_seeded_unclear_plants_an_unclear_field_with_a_warning(bundle: ConfigBundle) -> None:
+    """A wrongly unclear plant has no value and the warning the status rules require."""
+    key = plain_key(bundle)
+    error = SeededError(
+        record=NAME, field=key, planted_status="unclear", expected_verdict="present_missed"
+    )
+    text, planted = plant_seeded_errors(
+        extraction_reply(bundle.business_rules, [("R1", ROW)]), [error], bundle.business_rules
+    )
+    assert planted == [error]
+    field = ExtractionOutput.model_validate_json(text).records[0].fields[key]
+    assert field.status == "unclear"
+    assert field.value is None
+    assert field.warning
+
+
+def test_unknown_context_attribute_plants_nothing(bundle: ConfigBundle) -> None:
+    """A context seeded error naming something that is not a context attribute is left alone."""
+    error = SeededError(
+        record=NAME,
+        section="context",
+        field=plain_key(bundle),
+        planted_value="x",
+        expected_verdict="contradicted",
+    )
+    reply = extraction_reply(bundle.business_rules, [("R1", ROW)])
+    assert plant_seeded_errors(reply, [error], bundle.business_rules) == (reply, [])
+
+
+def test_seeded_error_value_must_match_its_status() -> None:
+    """A found plant without a value, and an unclear plant with one, are both rejected."""
+    with pytest.raises(ValidationError):
+        SeededError(record="r", field="f", expected_verdict="unsupported")
+    with pytest.raises(ValidationError):
+        SeededError(
+            record="r",
+            field="f",
+            planted_status="unclear",
+            planted_value="x",
+            expected_verdict="present_missed",
+        )

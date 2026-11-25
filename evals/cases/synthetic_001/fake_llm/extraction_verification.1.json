@@ -8,6 +8,36 @@
         "doc01-c002"
       ],
       "note": "synthetic: the cited row names a different vendor"
+    },
+    {
+      "record_id": "rec_0002",
+      "section": "fields",
+      "field": "catalog_no",
+      "verdict": "incomplete",
+      "sources": [
+        "doc01-c002"
+      ],
+      "note": "synthetic: the cited row lists SYN-2001 and SYN-2002; only one is given"
+    },
+    {
+      "record_id": "rec_0001",
+      "section": "context",
+      "field": "source_heading",
+      "verdict": "contradicted",
+      "sources": [
+        "doc01-c002"
+      ],
+      "note": "synthetic: the cited row sits under 6.2 Reagents, not 7.9"
+    },
+    {
+      "record_id": "rec_0001",
+      "section": "fields",
+      "field": "catalog_no",
+      "verdict": "present_missed",
+      "sources": [
+        "doc01-c002"
+      ],
+      "note": "synthetic: the catalog number SYN-1001 is readable and belongs to this material"
     }
   ],
   "record_findings": [],

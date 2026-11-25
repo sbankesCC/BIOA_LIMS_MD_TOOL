@@ -1,0 +1,22 @@
+{
+  "names": [
+    {
+      "record_id": "rec_0001",
+      "name": "Synthetic Coating Antibody",
+      "rule_id": "NM-01",
+      "reason": "synthetic: general format, the reagent name as written"
+    },
+    {
+      "record_id": "rec_0002",
+      "name": "Synthetic Wash Buffer",
+      "rule_id": "NM-01",
+      "reason": "synthetic: general format, the reagent name as written"
+    },
+    {
+      "record_id": "rec_0003",
+      "name": null,
+      "rule_id": null,
+      "reason": "synthetic: the record gives only a storage condition, so no name is suggested"
+    }
+  ]
+}

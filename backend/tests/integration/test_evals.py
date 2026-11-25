@@ -45,7 +45,7 @@ def test_synthetic_case_scores_match_its_labels(suite_report: SuiteReport) -> No
     assert scores.field_values == Score(correct=32, total=33)
     assert scores.field_status == Score(correct=32, total=33)
     assert scores.citations == Score(correct=4, total=4)
-    assert scores.seeded_errors_caught == Score(correct=1, total=1)
+    assert scores.seeded_errors_caught == Score(correct=4, total=4)
     assert scores.correct_values_flagged.correct == 0
 
 
@@ -86,3 +86,17 @@ def test_command_names_a_missing_config_setting(
     monkeypatch.setattr("app.evals.__main__.load_settings", Settings)
     assert main(["run", "--suite", "cases"]) == 1
     assert "CLIENT_CONFIG_DIR" in capsys.readouterr().err
+
+
+def test_matching_and_naming_run_on_the_case_fake_replies(
+    bundle: ConfigBundle, tmp_path: Path
+) -> None:
+    """With matching and naming fake replies, neither step is skipped for a call error."""
+    run_suite(CASES_DIR, bundle, Settings(), load_scoring_config(), tmp_path, runs=1)
+    traces = [
+        json.loads(path.read_text(encoding="utf-8"))
+        for path in tmp_path.glob("storage/runs/*/llm/llm_????.json")
+    ]
+    statuses = {trace["node"]: trace["status"] for trace in traces}
+    assert statuses["matching"] == "ok"
+    assert statuses["naming"] == "ok"

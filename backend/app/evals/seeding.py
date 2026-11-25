@@ -102,32 +102,60 @@ def read_list(value: Any) -> list[Any]:
     return cast(list[Any], value) if isinstance(value, list) else []
 
 
-def read_field(record: Any, key: str) -> dict[str, Any]:
-    """Return one field of an extracted record as a dict (empty when it is not there)."""
-    return read_dict(read_dict(read_dict(record).get("fields")).get(key))
+def read_field(record: Any, key: str, section: str = "fields") -> dict[str, Any]:
+    """Return one field (or context attribute) of an extracted record as a dict."""
+    return read_dict(read_dict(read_dict(record).get(section)).get(key))
 
 
 def plant_value(record: dict[str, Any], error: SeededError, business_rules: BusinessRules) -> bool:
-    """Set the seeded field to the planted value as `found`; return False if it cannot be."""
-    rules = {rule.key: rule for rule in business_rules.extracted_fields()}
-    rule = rules.get(error.field)
-    fields = read_dict(record.get("fields"))
-    if rule is None or error.field not in fields:
+    """Plant the seeded value or status into the record; return False if it cannot be."""
+    entries = read_dict(record.get(error.section))
+    if error.field not in entries or not is_known_key(error, business_rules):
         return False
+    if error.planted_status == "unclear":
+        entries[error.field] = make_unclear_entry()
+        return True
     # The planted value keeps the field's own evidence, else the record name's evidence
-    evidence = read_field(record, error.field).get("evidence") or read_field(
+    evidence = read_field(record, error.field, error.section).get("evidence") or read_field(
         record, business_rules.record_name_field().key
     ).get("evidence")
     if not evidence:
         return False
+    entries[error.field] = make_found_entry(error, evidence, business_rules)
+    return True
+
+
+def is_known_key(error: SeededError, business_rules: BusinessRules) -> bool:
+    """Return True when the seeded field is a loader field or context attribute of the rules."""
+    if error.section == "context":
+        return error.field in {attribute.key for attribute in business_rules.context_fields()}
+    return error.field in {rule.key for rule in business_rules.extracted_fields()}
+
+
+def make_found_entry(
+    error: SeededError, evidence: Any, business_rules: BusinessRules
+) -> dict[str, Any]:
+    """Return a `found` entry holding the planted value (a list for a multi-value field)."""
     value = error.planted_value
-    if rule.multi_value and isinstance(value, str):
-        value = [value]
-    fields[error.field] = {
+    rules = {rule.key: rule for rule in business_rules.extracted_fields()}
+    rule = rules.get(error.field)
+    if error.section == "fields" and rule is not None and rule.multi_value:
+        value = [value] if isinstance(value, str) else value
+    return {
         "status": "found",
         "value": value,
         "evidence": evidence,
         "alternatives": [],
         "warning": None,
     }
-    return True
+
+
+def make_unclear_entry() -> dict[str, Any]:
+    """Return an `unclear` entry: no value, and the warning that status requires."""
+    return {
+        "status": "unclear",
+        "value": None,
+        "evidence": [],
+        "alternatives": [],
+        "warning": "synthetic: planted as unclear although the document states the value",
+    }

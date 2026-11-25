@@ -1,11 +1,30 @@
 {
-  "notes": "Synthetic. The harness plants this wrong value into the first extraction response; extraction verification should report it.",
+  "notes": "Synthetic. The harness plants these wrong values into the first extraction response; extraction verification should report each one.",
   "errors": [
     {
       "record": "Synthetic Coating Antibody",
       "field": "manufacturer",
       "planted_value": "Synthetic Vendor Two",
       "expected_verdict": "contradicted"
+    },
+    {
+      "record": "Synthetic Wash Buffer",
+      "field": "catalog_no",
+      "planted_value": "SYN-2001",
+      "expected_verdict": "incomplete"
+    },
+    {
+      "record": "Synthetic Coating Antibody",
+      "section": "context",
+      "field": "source_heading",
+      "planted_value": "7.9 Synthetic Safety",
+      "expected_verdict": "contradicted"
+    },
+    {
+      "record": "Synthetic Coating Antibody",
+      "field": "catalog_no",
+      "planted_status": "unclear",
+      "expected_verdict": "present_missed"
     }
   ]
 }
