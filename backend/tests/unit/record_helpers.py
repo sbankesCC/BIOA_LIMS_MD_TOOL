@@ -6,7 +6,7 @@ Field keys, lookup values and table cells are read from the client config, never
 from collections.abc import Callable
 
 from app.config.bundle import ConfigBundle
-from app.config.business_rules import BusinessRules, FieldDefinition, RuleTable
+from app.config.business_rules import BusinessRules, FieldDefinition, RuleOwner, RuleTable
 from app.contracts.extraction import Evidence, ExtractedField, ExtractedValue
 from app.contracts.record import (
     FieldOutput,
@@ -101,3 +101,19 @@ def spaced_value(bundle: ConfigBundle, rule: FieldDefinition) -> str:
     """Return the first value on the rule's lookup list that has a space in it."""
     assert rule.lookup_sheet is not None
     return next(value for value in bundle.lookup_lists.sheets[rule.lookup_sheet] if " " in value)
+
+
+def find_owner_of_rule(business_rules: BusinessRules, rule_id: str) -> RuleOwner:
+    """Return the field or context attribute whose rule lines include this rule ID."""
+    return next(
+        owner
+        for owner in business_rules.owners()
+        if any(rule.rule_id == rule_id for rule in owner.rules)
+    )
+
+
+def find_field_of_rule(business_rules: BusinessRules, rule_id: str) -> FieldDefinition:
+    """Return the loader field whose rule lines include this rule ID."""
+    owner = find_owner_of_rule(business_rules, rule_id)
+    assert isinstance(owner, FieldDefinition), f"{rule_id} belongs to a context attribute."
+    return owner

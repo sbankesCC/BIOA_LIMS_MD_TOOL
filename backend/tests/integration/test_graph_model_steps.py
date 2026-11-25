@@ -216,6 +216,8 @@ def test_call_that_fails_after_its_retry_skips_the_step(
 # ----- Naming -----
 
 
+@pytest.mark.rule("CT-02")
+@pytest.mark.rule("CT-03")
 def test_naming_suggestion_is_stored_and_name_not_set_carries_it(
     tmp_path: Path, bundle: ConfigBundle, synthetic_documents: dict[str, Path]
 ) -> None:

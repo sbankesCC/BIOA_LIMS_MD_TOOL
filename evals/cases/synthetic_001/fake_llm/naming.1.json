@@ -2,15 +2,15 @@
   "names": [
     {
       "record_id": "rec_0001",
-      "name": "Synthetic Coating Antibody",
+      "name": "Synthetic Coating Antibody_Capture",
       "rule_id": "NM-01",
-      "reason": "synthetic: general format, the reagent name as written"
+      "reason": "synthetic: general format, the reagent name and its use as the signifier"
     },
     {
       "record_id": "rec_0002",
-      "name": "Synthetic Wash Buffer",
+      "name": "Synthetic Wash Buffer_Rinse",
       "rule_id": "NM-01",
-      "reason": "synthetic: general format, the reagent name as written"
+      "reason": "synthetic: general format, the reagent name and its use as the signifier"
     },
     {
       "record_id": "rec_0003",

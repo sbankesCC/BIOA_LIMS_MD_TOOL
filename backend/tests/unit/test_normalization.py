@@ -16,6 +16,7 @@ from app.normalization.notes import COLLAPSED_SPACES, TRIMMED_WHITESPACE, find_t
 from tests.unit.record_helpers import (
     EVIDENCE,
     TRANSLATION_HEADING,
+    find_field_of_rule,
     find_field_table,
     find_lookup_rule,
     find_rule,
@@ -152,6 +153,119 @@ def test_translation_table_of_another_field_is_used(bundle: ConfigBundle) -> Non
     key, row = phrase_rows[0]
     wording = split_list_cell(row["Document wording"])[0]
     assert normalize_one(bundle, key, found(wording)).value == row["Lookup value"]
+
+
+def check_phrase_rows_of_rule(bundle: ConfigBundle, rule_id: str) -> list[str]:
+    """Normalize every wording of the rule's field's phrase rows; return the lookup values."""
+    field = find_field_of_rule(bundle.business_rules, rule_id)
+    table = next(t for t in field.tables if t.heading == TRANSLATION_HEADING)
+    rows = [
+        row
+        for row in table.active_rows()
+        if row["Match type"] == "phrase" and not is_blank_cell(row["Lookup value"])
+    ]
+    assert rows
+    for row in rows:
+        for wording in split_list_cell(row["Document wording"]):
+            # The wording is translated to the row's lookup value, whatever its case
+            normalization = normalize_one(bundle, field.key, found(wording.lower()))
+            assert normalization.value == row["Lookup value"], (row["Entry"], wording)
+    return [row["Lookup value"] for row in rows]
+
+
+@pytest.mark.rule("SC-02")
+def test_storage_phrases_are_translated_with_the_translation_table(bundle: ConfigBundle) -> None:
+    """Each wording of the storage condition's phrase rows gives that row's list value."""
+    check_phrase_rows_of_rule(bundle, "SC-02")
+
+
+@pytest.mark.rule("TM-02")
+def test_tracking_method_phrases_translate_to_one_character_codes(bundle: ConfigBundle) -> None:
+    """Each displayed tracking method gives its one-character code from the table."""
+    lookup_values = check_phrase_rows_of_rule(bundle, "TM-02")
+    assert all(len(value) == 1 for value in lookup_values)
+
+
+@pytest.mark.rule("MF-03")
+@pytest.mark.rule("SU-03")
+def test_similar_list_entries_stay_distinct_and_never_go_to_matching(
+    bundle: ConfigBundle,
+) -> None:
+    """Manufacturer and supplier match the list as written; similar entries are never merged."""
+    rules = bundle.business_rules
+    short, long = "Synthetic Maker", "Synthetic Maker Scientific"
+    for rule_id in ("MF-03", "SU-03"):
+        field = find_field_of_rule(rules, rule_id)
+        assert field.lookup_sheet is not None
+        assert not field.matching_allowed
+        sheets = {**bundle.lookup_lists.sheets, field.lookup_sheet: [short, long]}
+        lists = bundle.lookup_lists.model_copy(update={"sheets": sheets})
+        # Each entry (even in another case) matches itself, not its look-alike
+        for written, expected in ((short, short), (long, long), (long.upper(), long)):
+            record = make_record(rules, {field.key: found(written)})
+            normalization = normalize_record(record, rules, lists).fields[field.key].normalization
+            assert normalization is not None
+            assert normalization.value == expected
+        # A wording that matches neither stays as written and is not sent to Matching
+        record = make_record(rules, {field.key: found(f"{short} Inc")})
+        normalization = normalize_record(record, rules, lists).fields[field.key].normalization
+        assert normalization is not None
+        assert (normalization.value, normalization.matching_value) == (f"{short} Inc", None)
+
+
+@pytest.mark.rule("CO-03")
+def test_container_type_matches_the_list_and_the_rest_goes_to_matching(
+    bundle: ConfigBundle,
+) -> None:
+    """A container type matches the list in any case; a phrase that does not goes to Matching."""
+    field = find_field_of_rule(bundle.business_rules, "CO-03")
+    assert field.matching_allowed
+    value = spaced_value(bundle, field)
+    matched = normalize_one(bundle, field.key, found(value.upper()))
+    assert (matched.value, matched.matching_value) == (value, None)
+    unmatched = normalize_one(bundle, field.key, found("Synthetic unlisted vessel"))
+    assert (unmatched.value, unmatched.matching_value) == (None, "Synthetic unlisted vessel")
+
+
+@pytest.mark.rule("EU-02")
+def test_unit_characters_and_case_variants_match_the_unit_list(bundle: ConfigBundle) -> None:
+    """A micro sign unit and a lower-case unit are matched to the list's spelling."""
+    field = find_field_of_rule(bundle.business_rules, "EU-02")
+    assert field.lookup_sheet is not None
+    units = bundle.lookup_lists.sheets[field.lookup_sheet]
+    assert "µ" in build_character_map(bundle.business_rules)
+    micro_units = [unit for unit in units if "u" in unit]
+    assert micro_units
+    for unit in micro_units:
+        assert normalize_one(bundle, field.key, found(unit.replace("u", "µ"))).value == unit
+    # Only units whose lower-case spelling is unique can be told apart by the list
+    lower_cased = [unit.lower() for unit in units]
+    mixed_case = [u for u in units if u != u.lower() and lower_cased.count(u.lower()) == 1]
+    assert mixed_case
+    for unit in mixed_case:
+        assert normalize_one(bundle, field.key, found(unit.lower())).value == unit
+
+
+@pytest.mark.rule("EU-03")
+@pytest.mark.rule("GEN-05")
+def test_units_and_amounts_are_never_converted(bundle: ConfigBundle) -> None:
+    """Every allowed unit stays itself, and a small amount keeps its number and unit."""
+    rules = bundle.business_rules
+    unit_field = find_field_of_rule(rules, "EU-03")
+    amount_field = find_field_of_rule(rules, "EA-04")
+    allowed = find_allowed_values(unit_field, rules, bundle.lookup_lists, "Normalization")
+    assert allowed
+    for unit in allowed:
+        assert normalize_one(bundle, unit_field.key, found(unit)).value == unit
+    # A small amount in a small unit is not rewritten in a bigger one
+    for unit in [unit for unit in allowed if unit.startswith("u")]:
+        record = make_record(rules, {amount_field.key: found("500"), unit_field.key: found(unit)})
+        result = normalize_record(record, rules, bundle.lookup_lists)
+        amount = result.fields[amount_field.key].normalization
+        written_unit = result.fields[unit_field.key].normalization
+        assert amount is not None
+        assert written_unit is not None
+        assert (amount.value, written_unit.value) == ("500", unit)
 
 
 def find_field(bundle: ConfigBundle, key: str) -> FieldDefinition:

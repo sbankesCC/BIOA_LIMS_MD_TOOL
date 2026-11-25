@@ -641,7 +641,17 @@ Every milestone does the following:
 - `synthetic_001`: three new seeded errors (incomplete wash buffer catalog numbers, wrong antibody `source_heading`, wrongly unclear antibody catalog number), each reported in `extraction_verification.1.json`; `extraction.2.json` now also returns a corrected wash buffer record. New `matching.1.json` (the antibody's "vial" now reaches Matching: it moved from `not_found`) and `naming.1.json`. The deliberate scoring mistake moved to the wash buffer's container type, so scores stay 32 of 33; seeded errors caught 4 of 4.
 - `_template`: label `consumable_class` (a derived field) and the `critical` seeded error replaced with extracted fields; the seeded example shows the new options. `evals/README.md`, `CONTRACTS.md` §9 and the case notes updated.
 - `rg` sweep (history file, brief and `PLAN.md` left out): no removed item remains in code. Left on purpose: tests that assert an item is gone, the `export_template.md` version note, and `ExpectedRecord.serial_dilution_level` (unused; removing it would break labelled cases kept in BioA's environment). `BUILD_PROMPT.md` at the repo root still names `field_rules.yaml` and `dfd_template.xlsx`; the README lists it as history, so it is untouched pending your decision.
-- Not done here (still M10): labelled Matching and Naming cases with scoring in `scoring.yaml`, and the end-to-end export check.
+- Update after the first commit: `BUILD_PROMPT.md` marked superseded and its `field_rules` / `dfd_template` mentions removed.
+
+### M10: Evals and cleanup, second part (done; awaiting review)
+- `test_rule_traceability.py`: every active `[Normalization]`, `[Assembly]` and `[Validation]` rule is named by a `rule` marker (read from the test files, so test selection does not matter), and every marker names a rule line or table row (Entry column) that exists. It found 37 unmarked rules; each now has a marker on an existing test or a new small test (new `test_validation_field_rules.py`, additions to `test_normalization.py`, `test_assembly.py` and `record_helpers.py`).
+- `integration/test_export_end_to_end.py`: `synthetic_001` through the API with its fake replies: the Matching and Naming suggestions are on their cells, both are used, a person-set Critical and a Manufacturer change to a BAL vendor re-derive Consumable Class and Approval Type on re-check, and the exported loader holds the used values. `naming.1.json` now suggests names with a signifier so a used suggestion differs from the extracted name. Client values come from the config and the case files (`test_no_client_literals` passes).
+- Decisions for the user, not changed here:
+  - CT-03 and `CLAUDE.md` say the record name stays empty until the reviewer uses the suggestion; the code keeps an extracted name and the suggestion replaces it only when used.
+  - MF-04 and SU-04 say "leave blank"; the code keeps the value as written and raises `NOT_IN_LOOKUP`.
+  - CN-03 says a missing catalog number raises no issue; the code raises a grey info issue `OPTIONAL_NOT_FOUND`.
+  - `test_logging::test_log_event_writes_one_json_line` fails when run alone (before this work too); it passes in the full run.
+- Still open: labelled Matching and Naming cases with scoring (no case chosen yet).
 
 ### Demo candidate tightening (2026-11-17; committed, awaiting the user's live check)
 - Extraction rules 1.1: CAND-06 (serial dilution and calibration steps), CAND-07 (generic disposables) and CAND-08 (assay controls) leave those items out of the records; CAND-01 and CAND-02 no longer list controls or dilution levels; CAND-03 sends excluded items to `excluded_items` so the verifier does not report them as missed.

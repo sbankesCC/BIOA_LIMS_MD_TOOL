@@ -19,8 +19,9 @@ Synthetic case so the harness runs end to end with the fake LLM. All names and v
   buffer, and adds the detection reagent.
 - Matching: the antibody's container type "vial" is not on the Container Type list, so it goes to
   Matching (`matching.1.json` suggests "Cryovial (1.0ml)"; item `m_0001`).
-- Naming: `naming.1.json` suggests the name as written for the antibody and the wash buffer and gives
-  no name for the detection reagent (it only has a storage condition).
+- Naming: `naming.1.json` suggests "Synthetic Coating Antibody_Capture" and "Synthetic Wash Buffer_Rinse" (the
+  name as written plus a signifier) and no name for the detection reagent (it only has a storage
+  condition).
 - Container size and unit are not loader fields (rule CO-06), so they are not labeled.
 - `fake_llm/`: fake replies for every LLM call. They make one deliberate mistake: the wash buffer's
   container type ("bottle") is returned as not_found, so the field and status scores are 32 of 33.

@@ -30,12 +30,14 @@ from app.config.business_rules import (
 )
 from app.contracts.extraction import Alternative, ExtractedField
 from app.contracts.record import FieldNormalization, FieldOutput, StoredRecord
+from app.normalization.lookup_values import find_allowed_values
 from app.normalization.normalize import normalize_record
 from app.normalization.notes import find_transform_notes
 from tests.conftest import assert_config_error, edit_business_rules
 from tests.unit.record_helpers import (
     EVIDENCE,
     find_business_table,
+    find_field_of_rule,
     find_field_table,
     find_lookup_rule,
     find_rule,
@@ -452,3 +454,176 @@ def test_derivation_table_with_an_unknown_column_is_reported(config_copy: Path) 
         "| Synthetic Column | Critical | Worksheet Template |",
     )
     assert_config_error(config_copy, "has the column 'Synthetic Column'")
+
+
+# ----- Rules about single fields -----
+
+
+def find_excluded_value(bundle: ConfigBundle, rule: FieldDefinition) -> str:
+    """Return the value the Excluded lookup values table bans from the field's list in all steps."""
+    table = next(
+        t for t in bundle.business_rules.general.tables if t.heading == "Excluded lookup values"
+    )
+    return next(
+        row["Value"]
+        for row in table.active_rows()
+        if row["Lookup list"] == rule.lookup_sheet
+        and row["Match"] == "exact"
+        and row["Excluded from"] == "all steps"
+    )
+
+
+def class_outputs(bundle: ConfigBundle) -> set[str]:
+    """Return what the Class table derives for a BAL vendor and for another vendor."""
+    rules = bundle.business_rules
+    name = find_business_names(bundle, class_table(bundle))[0]
+    derived = [
+        derive_consumable_class(rules, vendor_record(bundle, vendor))
+        for vendor in (name, "Synthetic Vendor Inc")
+    ]
+    return {item.value for item in derived if item is not None and item.value is not None}
+
+
+def find_class_row_output(bundle: ConfigBundle, prefix: str) -> str:
+    """Return the output of the Class table row whose first cell starts with `prefix`."""
+    table = class_table(bundle)
+    return next(
+        row[output_column(table)]
+        for row in table.active_rows()
+        if row[table.columns[0]].startswith(prefix)
+    )
+
+
+@pytest.mark.rule("AT-02")
+def test_approval_type_is_never_the_excluded_master_data_value(bundle: ConfigBundle) -> None:
+    """No row of the Approval type table gives the value that approves the master data."""
+    rules = bundle.business_rules
+    field = find_field_of_rule(rules, "AT-02")
+    excluded = find_excluded_value(bundle, field)
+    table = find_business_table(rules, "Approval type table")
+    assert excluded not in [row[output_column(table)] for row in table.active_rows()]
+    for row in table.active_rows():
+        derived = derive_approval_type(rules, fill_inputs(rules, make_record(rules), table, row))
+        assert derived is not None
+        assert derived.value != excluded
+    assert excluded not in find_allowed_values(field, rules, bundle.lookup_lists, "Normalization")
+
+
+@pytest.mark.rule("CC-01")
+def test_consumable_class_is_only_ever_one_of_two_list_values(bundle: ConfigBundle) -> None:
+    """Whatever the vendor, the derived class is one of two values, both on the class list."""
+    rules = bundle.business_rules
+    field = find_field_of_rule(rules, "CC-01")
+    assert field.lookup_sheet is not None
+    table = class_table(bundle)
+    column = output_column(table)
+    table_outputs = {row[column] for row in table.active_rows() if not is_blank_cell(row[column])}
+    outputs = class_outputs(bundle)
+    assert len(outputs) == 2
+    assert outputs == table_outputs
+    assert outputs <= set(bundle.lookup_lists.sheets[field.lookup_sheet])
+
+
+@pytest.mark.rule("CC-04")
+def test_consumable_class_is_never_the_excluded_class(bundle: ConfigBundle) -> None:
+    """The class BioA does not use is never derived and is not an allowed value."""
+    rules = bundle.business_rules
+    field = find_field_of_rule(rules, "CC-04")
+    excluded = find_excluded_value(bundle, field)
+    assert excluded not in class_outputs(bundle)
+    assert excluded not in find_allowed_values(field, rules, bundle.lookup_lists, "Normalization")
+
+
+@pytest.mark.rule("CC-05")
+def test_vendor_is_the_extracted_manufacturer(bundle: ConfigBundle) -> None:
+    """A manufacturer extracted from the documents is the vendor the Class table reads."""
+    rules = bundle.business_rules
+    manufacturer = find_field_of_rule(rules, "MF-03")
+    assert vendor_key(bundle) == manufacturer.key
+    name = find_business_names(bundle, class_table(bundle))[0]
+    record = make_record(rules, {manufacturer.key: found(name)})
+    result = assemble_one(bundle, record)
+    assert result.fields[class_key(bundle)].output.value == find_class_row_output(bundle, IN_PREFIX)
+
+
+@pytest.mark.rule("CC-07")
+def test_catalog_number_does_not_change_the_consumable_class(bundle: ConfigBundle) -> None:
+    """A purchased item gets its class with or without a catalog number."""
+    rules = bundle.business_rules
+    catalog = find_field_of_rule(rules, "CN-02")
+    not_in_output = find_class_row_output(bundle, NOT_IN_PREFIX)
+    for catalog_extraction in (ExtractedField(status="not_found"), found(["SYN-001"])):
+        extractions = {
+            vendor_key(bundle): found("Synthetic Vendor Inc"),
+            catalog.key: catalog_extraction,
+        }
+        result = assemble_one(bundle, make_record(rules, extractions))
+        assert result.fields[class_key(bundle)].output.value == not_in_output
+
+
+@pytest.mark.rule("CN-02")
+def test_several_catalog_numbers_are_joined_with_a_comma_and_space(bundle: ConfigBundle) -> None:
+    """Several catalog numbers share one cell, joined with a comma and a space."""
+    catalog = find_field_of_rule(bundle.business_rules, "CN-02")
+    assert catalog.multi_value
+    record = make_record(bundle.business_rules, {catalog.key: found(["SYN-001", "SYN-002"])})
+    output = assemble_one(bundle, record).fields[catalog.key].output
+    assert output.value == "SYN-001, SYN-002"
+
+
+@pytest.mark.rule("CO-06")
+def test_container_size_and_unit_are_not_loader_fields(bundle: ConfigBundle) -> None:
+    """The loader has no container size or unit field; LabVantage reads them from the type."""
+    rules = bundle.business_rules
+    container = find_field_of_rule(rules, "CO-06")
+    for suffix in (" Size", " Unit"):
+        assert f"{container.column}{suffix}" not in rules.columns()
+        assert f"{container.column}{suffix}" not in bundle.export_template.headers
+    assembled = assemble_one(bundle, make_record(rules))
+    assert set(assembled.fields) == {rule.key for rule in rules.fields}
+
+
+@pytest.mark.rule("CR-04")
+def test_critical_is_written_as_y_or_n(bundle: ConfigBundle) -> None:
+    """Every Critical value the headings table gives is Y or N, and so is the assembled one."""
+    rules = bundle.business_rules
+    rule, table = critical_rows(bundle)
+    assert {row[output_column(table)] for row in table.active_rows()} <= {"Y", "N"}
+    heading = f"Table 1. {split_list_cell(table.active_rows()[0]['Heading contains'])[0]}s"
+    attribute = next(a for a in rules.context_fields() if a.drives == rule.key)
+    record = make_record(rules, context={attribute.key: found(heading)})
+    assert assemble_one(bundle, record).fields[rule.key].output.value in ("Y", "N")
+
+
+@pytest.mark.rule("EA-04")
+@pytest.mark.rule("EN-02")
+def test_expected_amount_and_container_count_are_never_defaulted(bundle: ConfigBundle) -> None:
+    """With nothing found, the amount and the container count stay empty (no default)."""
+    rules = bundle.business_rules
+    assembled = assemble_one(bundle, make_record(rules))
+    for rule_id in ("EA-04", "EN-02"):
+        field = find_field_of_rule(rules, rule_id)
+        output = assembled.fields[field.key].output
+        assert field.default is None
+        assert output.value is None
+        assert output.origin != "default"
+
+
+@pytest.mark.rule("MI-02")
+def test_inventory_flag_defaults_to_y_when_not_found(bundle: ConfigBundle) -> None:
+    """A manage inventory flag the documents do not give is exported as Y."""
+    field = find_field_of_rule(bundle.business_rules, "MI-02")
+    output = assemble_one(bundle, make_record(bundle.business_rules)).fields[field.key].output
+    assert field.default == "Y"
+    assert (output.value, output.origin) == ("Y", "default")
+
+
+@pytest.mark.rule("ST-01")
+@pytest.mark.rule("VR-01")
+def test_status_and_version_are_exported_blank(bundle: ConfigBundle) -> None:
+    """LabVantage assigns Status and Version on load, so both are exported empty."""
+    assembled = assemble_one(bundle, make_record(bundle.business_rules))
+    for rule_id in ("ST-01", "VR-01"):
+        field = find_field_of_rule(bundle.business_rules, rule_id)
+        assert field.role == "system"
+        assert assembled.fields[field.key].output == FieldOutput(value=None, origin="system")

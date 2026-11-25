@@ -80,6 +80,7 @@ def test_missing_required_field_is_red(bundle: ConfigBundle) -> None:
     assert rule.column in issue.message
 
 
+@pytest.mark.rule("COND-01")
 def test_unmet_one_of_group_gives_its_code(bundle: ConfigBundle) -> None:
     """A one_of group with no complete option gives the group's issue code on the record."""
     group = next(
@@ -92,6 +93,7 @@ def test_unmet_one_of_group_gives_its_code(bundle: ConfigBundle) -> None:
     assert (issue.record_id, issue.field) == ("rec_0001", None)
 
 
+@pytest.mark.rule("COND-02")
 def test_half_filled_pair_gives_its_code(bundle: ConfigBundle) -> None:
     """A both_or_neither group with only some fields filled gives the group's issue code."""
     group = next(
@@ -155,6 +157,7 @@ def test_greek_or_control_characters_are_invalid(bundle: ConfigBundle, value: st
     assert issue.field == rule.key
 
 
+@pytest.mark.rule("CT-06")
 def test_same_name_twice_in_run_is_red_on_both(bundle: ConfigBundle) -> None:
     """Two records with the same name each get DUPLICATE_IN_RUN on the name field."""
     records = [make_record(bundle, "rec_0001", "Syn A"), make_record(bundle, "rec_0002", "Syn A")]
@@ -163,6 +166,7 @@ def test_same_name_twice_in_run_is_red_on_both(bundle: ConfigBundle) -> None:
     assert {issue.field for issue in issues} == {find_name_rule(bundle.business_rules).key}
 
 
+@pytest.mark.rule("CT-06")
 def test_exact_reference_match_is_red_even_when_inactive(bundle: ConfigBundle) -> None:
     """An existing type with exactly the same name gives EXISTS_IN_LABVANTAGE, active or not."""
     judge = FakeJudge("same")
