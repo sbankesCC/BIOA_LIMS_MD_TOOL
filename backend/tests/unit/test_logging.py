@@ -40,6 +40,12 @@ def test_text_details_are_rejected() -> None:
 def test_log_event_writes_one_json_line(caplog: pytest.LogCaptureFixture) -> None:
     """log_event writes a single parseable JSON line to the app logger."""
     setup_logging()
-    with caplog.at_level(logging.INFO, logger=LOGGER_NAME):
-        log_event("run_started", run_id="run_0001")
+    # setup_logging turns propagation off, so the capture handler goes on the app logger itself
+    app_logger = logging.getLogger(LOGGER_NAME)
+    app_logger.addHandler(caplog.handler)
+    try:
+        with caplog.at_level(logging.INFO, logger=LOGGER_NAME):
+            log_event("run_started", run_id="run_0001")
+    finally:
+        app_logger.removeHandler(caplog.handler)
     assert json.loads(caplog.records[-1].getMessage())["run_id"] == "run_0001"
